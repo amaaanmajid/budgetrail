@@ -1,0 +1,72 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "budgetrail"
+version = "0.2.0"
+description = "Budget-aware control for AI coding agents"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+authors = [{ name = "Amaan Majid" }]
+keywords = ["ai", "budget", "coding-agents", "cost", "mcp"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+]
+dependencies = [
+    "mcp>=2,<3",
+]
+
+[project.urls]
+Homepage = "https://github.com/amaaanmajid/budgetrail"
+Repository = "https://github.com/amaaanmajid/budgetrail"
+Issues = "https://github.com/amaaanmajid/budgetrail/issues"
+
+[project.optional-dependencies]
+dev = [
+    "arize-phoenix-otel>=0.17,<1",
+    "mypy>=1.13",
+    "pytest>=8.3",
+    "pip-audit>=2.9",
+    "ruff>=0.8",
+    "build>=1.2",
+    "twine>=6",
+]
+release = [
+    "pyinstaller>=6.16,<7",
+]
+phoenix = [
+    "arize-phoenix-otel>=0.17,<1",
+]
+[project.scripts]
+budgetrail = "budgetrail.cli:main"
+budgetrail-mcp = "budgetrail.mcp_server:main"
+budgetrail-hook = "budgetrail.hook_cli:main"
+budgetrail-gateway = "budgetrail.api_server:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+addopts = "-q"
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+packages = ["budgetrail"]
+mypy_path = "src"
+

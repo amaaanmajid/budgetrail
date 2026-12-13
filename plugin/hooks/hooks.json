@@ -1,0 +1,78 @@
+{
+  "description": "Link only explicitly budgeted Claude Code sessions to BudgetRail.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "mcp__plugin_budgetrail_budgetrail__set_budget",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh \"${CLAUDE_PLUGIN_ROOT}/runtime/launch.sh\" hook --harness claude",
+            "timeout": 10,
+            "statusMessage": "Linking this Claude Code session to its task budget"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh \"${CLAUDE_PLUGIN_ROOT}/runtime/launch.sh\" hook --harness claude",
+            "timeout": 30,
+            "statusMessage": "Updating the task budget"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh \"${CLAUDE_PLUGIN_ROOT}/runtime/launch.sh\" hook --harness claude",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh \"${CLAUDE_PLUGIN_ROOT}/runtime/launch.sh\" hook --harness claude",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh \"${CLAUDE_PLUGIN_ROOT}/runtime/launch.sh\" hook --harness claude",
+            "timeout": 30,
+            "statusMessage": "Updating subagent usage"
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh \"${CLAUDE_PLUGIN_ROOT}/runtime/launch.sh\" hook --harness claude",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

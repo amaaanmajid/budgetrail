@@ -1,0 +1,5 @@
+{
+  "name": "budgetrail",
+  "version": "0.2.0",
+  "description": "Track coding-agent usage against explicit task budgets."
+}

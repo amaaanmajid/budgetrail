@@ -1,0 +1,18 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.db
+*.egg-info/
+dist/
+build/
+
+# Internal development and learning material (kept local only)
+/AGENTS.md
+/ARCHITECTURE.md
+/PUBLISHING.md
+/REQUIREMENTS.md
+/ROADMAP.md
+/docs/

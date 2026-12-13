@@ -1,0 +1,28 @@
+{
+  "name": "budgetrail",
+  "version": "0.2.0",
+  "description": "Track coding-agent usage against explicit task budgets.",
+  "author": {
+    "name": "Amaan Majid"
+  },
+  "license": "MIT",
+  "keywords": ["budget", "cost", "coding-agents", "mcp", "finops"],
+  "skills": "./skills/",
+  "mcpServers": "./mcp.json",
+  "hooks": "./hooks/codex.json",
+  "requires_local_executor": true,
+  "interface": {
+    "displayName": "BudgetRail",
+    "shortDescription": "Budget AI coding tasks",
+    "longDescription": "Set task budgets, estimate coding work, track Claude Code and Codex usage, and enforce supported provider API calls with fail-closed reservations.",
+    "developerName": "Amaan Majid",
+    "category": "Developer Tools",
+    "capabilities": ["Read", "Write"],
+    "logo": "./assets/budgetrail.svg",
+    "composerIcon": "./assets/budgetrail.svg",
+    "brandColor": "#176B5B",
+    "defaultPrompt": [
+      "Complete this coding task within a $10 BudgetRail budget."
+    ]
+  }
+}

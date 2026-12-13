@@ -1,0 +1,90 @@
+{
+  "description": "Link only explicitly budgeted Codex sessions to BudgetRail.",
+  "hooks": {
+    "PostModelRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh \"${PLUGIN_ROOT}/runtime/launch.sh\" hook --harness codex",
+            "timeout": 30,
+            "statusMessage": "Recording completed model usage"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "mcp__plugin_budgetrail_budgetrail__set_budget$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh \"${PLUGIN_ROOT}/runtime/launch.sh\" hook --harness codex",
+            "timeout": 10,
+            "statusMessage": "Linking this Codex session to its task budget"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh \"${PLUGIN_ROOT}/runtime/launch.sh\" hook --harness codex",
+            "timeout": 30,
+            "statusMessage": "Updating the task budget"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh \"${PLUGIN_ROOT}/runtime/launch.sh\" hook --harness codex",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh \"${PLUGIN_ROOT}/runtime/launch.sh\" hook --harness codex",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh \"${PLUGIN_ROOT}/runtime/launch.sh\" hook --harness codex",
+            "timeout": 30,
+            "statusMessage": "Updating subagent usage"
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh \"${PLUGIN_ROOT}/runtime/launch.sh\" hook --harness codex",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

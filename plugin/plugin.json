@@ -1,0 +1,26 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "budgetrail",
+  "version": "0.2.0",
+  "description": "Track coding-agent usage against explicit task budgets.",
+  "extensions": {
+    "com.openai": {
+      "hooks": "./hooks/codex.json",
+      "requires_local_executor": true,
+      "interface": {
+        "displayName": "BudgetRail",
+        "shortDescription": "Task budgets for coding agents",
+        "longDescription": "Connect coding sessions to local task budgets and track API-equivalent model usage.",
+        "developerName": "Amaan Majid",
+        "category": "Developer Tools",
+        "capabilities": ["Read", "Write"],
+        "logo": "./assets/budgetrail.svg",
+        "composerIcon": "./assets/budgetrail.svg",
+        "brandColor": "#176B5B",
+        "defaultPrompt": [
+          "Complete this coding task within a $10 BudgetRail budget."
+        ]
+      }
+    }
+  }
+}

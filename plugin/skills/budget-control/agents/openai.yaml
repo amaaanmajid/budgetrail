@@ -1,0 +1,4 @@
+interface:
+  display_name: "Budget Control"
+  short_description: "Run coding tasks within a stated budget"
+  default_prompt: "Use $budget-control to complete this coding task within a $10 budget."
