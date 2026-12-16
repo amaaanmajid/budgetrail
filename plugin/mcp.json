@@ -3,8 +3,8 @@
   "mcpServers": {
     "budgetrail": {
       "type": "stdio",
-      "command": "/bin/sh",
-      "args": ["${PLUGIN_ROOT}/runtime/launch.sh", "mcp"]
+      "command": "./runtime/bin/budgetrail-runtime",
+      "args": ["mcp"]
     }
   }
 }

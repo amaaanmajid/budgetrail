@@ -48,8 +48,10 @@ def _add_windows_suffix(plugin_root: Path) -> None:
         path = plugin_root / relative
         value = _load_json(path)
         server = value["mcpServers"]["budgetrail"]
-        root_variable = "CLAUDE_PLUGIN_ROOT" if relative == ".mcp.json" else "PLUGIN_ROOT"
-        server["command"] = f"${{{root_variable}}}/runtime/bin/budgetrail-runtime.exe"
+        if relative == ".mcp.json":
+            server["command"] = "${CLAUDE_PLUGIN_ROOT}/runtime/bin/budgetrail-runtime.exe"
+        else:
+            server["command"] = "./runtime/bin/budgetrail-runtime.exe"
         server["args"] = ["mcp"]
         _write_json(path, value)
 
@@ -84,6 +86,7 @@ def build(output_directory: Path) -> Path:
         shutil.copytree(PLUGIN_SOURCE, staged_plugin)
         runtime_directory = staged_plugin / "runtime" / "bin"
         runtime_directory.mkdir(parents=True)
+        pyinstaller_dist = temporary_root / "pyinstaller-dist"
 
         subprocess.run(
             [
@@ -92,13 +95,13 @@ def build(output_directory: Path) -> Path:
                 "PyInstaller",
                 "--clean",
                 "--noconfirm",
-                "--onefile",
+                "--onedir",
                 "--paths",
                 str(PROJECT_ROOT / "src"),
                 "--name",
                 "budgetrail-runtime",
                 "--distpath",
-                str(runtime_directory),
+                str(pyinstaller_dist),
                 "--workpath",
                 str(temporary_root / "work"),
                 "--specpath",
@@ -108,6 +111,10 @@ def build(output_directory: Path) -> Path:
             cwd=PROJECT_ROOT,
             check=True,
         )
+        built_runtime = pyinstaller_dist / "budgetrail-runtime"
+        if not built_runtime.is_dir():
+            raise RuntimeError(f"PyInstaller did not create {built_runtime}")
+        shutil.copytree(built_runtime, runtime_directory, dirs_exist_ok=True)
         executable = runtime_directory / executable_name
         if not executable.is_file():
             raise RuntimeError(f"PyInstaller did not create {executable}")

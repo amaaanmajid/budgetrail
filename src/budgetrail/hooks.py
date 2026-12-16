@@ -153,7 +153,11 @@ class HookProcessor:
     def _is_set_budget(tool_name: str | None) -> bool:
         if tool_name is None:
             return False
-        return tool_name == "set_budget" or tool_name.endswith("__set_budget")
+        return (
+            tool_name == "set_budget"
+            or tool_name.endswith("__set_budget")
+            or tool_name.endswith("/set_budget")
+        )
 
     def _budget_guidance(
         self,

@@ -2,6 +2,14 @@
 
 All notable changes to BudgetRail will be documented here.
 
+## 0.2.1 - 2026-12-16
+
+- Package the desktop runtime as a fast-starting directory bundle so lifecycle hooks do not
+  repeatedly unpack a one-file executable or exceed their timeout.
+- Validate the installed plugin through the real Codex plugin flow instead of repository imports.
+- Use Codex-compatible contained MCP executable paths and match the real `set_budget` tool name so
+  installed sessions are linked and settled automatically.
+
 ## 0.2.0 - 2026-12-13
 
 - Added a stable privacy-safe synthetic event ID for unusual Claude transcript records that omit

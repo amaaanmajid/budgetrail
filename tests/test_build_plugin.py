@@ -33,8 +33,8 @@ def test_windows_release_paths_gain_executable_suffix(tmp_path: Path) -> None:
     mcp = {
         "mcpServers": {
             "budgetrail": {
-                "command": "/bin/sh",
-                "args": ["${PLUGIN_ROOT}/runtime/launch.sh", "mcp"],
+                "command": "./runtime/bin/budgetrail-runtime",
+                "args": ["mcp"],
             }
         }
     }
@@ -61,5 +61,7 @@ def test_windows_release_paths_gain_executable_suffix(tmp_path: Path) -> None:
 
     updated_mcp = json.loads((plugin / "mcp.json").read_text(encoding="utf-8"))
     updated_hook = json.loads((plugin / "hooks/codex.json").read_text(encoding="utf-8"))
-    assert updated_mcp["mcpServers"]["budgetrail"]["command"].endswith("budgetrail-runtime.exe")
+    assert updated_mcp["mcpServers"]["budgetrail"]["command"] == (
+        "./runtime/bin/budgetrail-runtime.exe"
+    )
     assert "budgetrail-runtime.exe" in updated_hook["hooks"]["SessionEnd"][0]["hooks"][0]["command"]

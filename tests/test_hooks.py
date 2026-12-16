@@ -47,6 +47,24 @@ def test_set_budget_tool_input_receives_session_identity(tmp_path: Path) -> None
     assert store.get_session("codex", "thread-123").cwd == "/project"
 
 
+def test_set_budget_accepts_slash_separated_codex_tool_name(tmp_path: Path) -> None:
+    store = BudgetStore(tmp_path / "hooks.db")
+
+    output = HookProcessor(store).handle(
+        "codex",
+        {
+            "hook_event_name": "PreToolUse",
+            "session_id": "thread-123",
+            "cwd": "/project",
+            "tool_name": "budgetrail/set_budget",
+            "tool_input": {"task": "Build login", "limit_usd": "10"},
+        },
+    )
+
+    assert output is not None
+    assert "hook_grant" in output["hookSpecificOutput"]["updatedInput"]
+
+
 def test_unrelated_tool_does_not_store_session(tmp_path: Path) -> None:
     store = BudgetStore(tmp_path / "hooks.db")
 

@@ -3,7 +3,7 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "mcp__plugin_budgetrail_budgetrail__set_budget",
+        "matcher": ".*set_budget$",
         "hooks": [
           {
             "type": "command",

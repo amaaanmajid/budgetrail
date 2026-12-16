@@ -1,6 +1,6 @@
 {
   "name": "budgetrail",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Track coding-agent usage against explicit task budgets.",
   "author": {
     "name": "Amaan Majid"

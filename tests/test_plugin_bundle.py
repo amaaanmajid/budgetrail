@@ -26,8 +26,8 @@ def test_plugin_manifests_and_mcp_files_are_valid_json() -> None:
     claude_server = claude_mcp["mcpServers"]["budgetrail"]
     assert portable_server == {
         "type": "stdio",
-        "command": "/bin/sh",
-        "args": ["${PLUGIN_ROOT}/runtime/launch.sh", "mcp"],
+        "command": "./runtime/bin/budgetrail-runtime",
+        "args": ["mcp"],
     }
     assert claude_server == {
         "command": "/bin/sh",
@@ -50,9 +50,7 @@ def test_hooks_store_nothing_until_set_budget() -> None:
         if harness == "codex":
             expected.add("PostModelRequest")
         assert set(hooks) == expected
-        assert hooks["PreToolUse"][0]["matcher"].endswith("__set_budget") or hooks["PreToolUse"][0][
-            "matcher"
-        ].endswith("__set_budget$")
+        assert hooks["PreToolUse"][0]["matcher"] == ".*set_budget$"
         command = hooks["PreToolUse"][0]["hooks"][0]["command"]
         expected_root = "CLAUDE_PLUGIN_ROOT" if harness == "claude" else "PLUGIN_ROOT"
         assert command == (
