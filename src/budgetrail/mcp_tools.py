@@ -10,7 +10,7 @@ from budgetrail.repository_estimator import (
     LiveRepositoryTaskEstimator,
     RepositoryTaskEstimator,
 )
-from budgetrail.storage import BudgetStore
+from budgetrail.storage import BudgetStore, TaskStatus
 
 TaskEstimator = RepositoryTaskEstimator | LiveRepositoryTaskEstimator
 
@@ -211,6 +211,7 @@ class BudgetTools:
             {
                 "outcome": task_state.outcome,
                 "task_status": task_state.status.value,
+                "summary_final": task_state.status is TaskStatus.FINISHED,
                 "model_calls": len(events),
                 "input_tokens": sum(event.tokens.input_tokens for event in events),
                 "output_tokens": sum(event.tokens.output_tokens for event in events),
@@ -248,7 +249,9 @@ class BudgetTools:
             "remaining_percent": str(safety.remaining_percent),
             "warning_threshold_percent": str(safety.warning_threshold_percent),
             "stop_threshold_percent": str(safety.stop_threshold_percent),
-            "should_start_new_work": safety.should_start_new_work,
+            "should_start_new_work": (
+                safety.should_start_new_work and task_state.status is TaskStatus.ACTIVE
+            ),
             "uncertain_reservations": len(uncertain),
             "uncertain_reserved_usd": str(
                 sum((item.amount_usd for item in uncertain), Decimal("0"))

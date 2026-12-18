@@ -130,3 +130,55 @@ class SessionReaderTests(TestCase):
         self.assertEqual(calls[0].tokens.reasoning_output_tokens, 5)
         self.assertEqual(snapshots[0].window_name, "primary:300m")
         self.assertEqual(str(snapshots[0].used_percent), "25")
+
+    def test_codex_reader_marks_subagent_calls_and_preserves_incremental_state(self) -> None:
+        initial = [
+            {
+                "type": "session_meta",
+                "payload": {
+                    "session_id": "child-session",
+                    "thread_source": "subagent",
+                    "parent_thread_id": "parent-session",
+                },
+            },
+            {
+                "type": "session_meta",
+                "payload": {
+                    "session_id": "parent-session",
+                    "thread_source": "user",
+                },
+            },
+            {
+                "type": "turn_context",
+                "payload": {"turn_id": "turn-1", "model": "gpt-test"},
+            },
+            {
+                "type": "token_usage_record",
+                "timestamp": "2026-01-01T00:00:00Z",
+                "payload": {
+                    "turn_id": "turn-1",
+                    "response_id": "response-1",
+                    "usage": {"input_tokens": 10, "output_tokens": 2},
+                },
+            },
+        ]
+
+        first, _, state = CodexSessionReader().read_records(initial)
+        second, _, _ = CodexSessionReader().read_records(
+            [
+                {
+                    "type": "token_usage_record",
+                    "timestamp": "2026-01-01T00:00:01Z",
+                    "payload": {
+                        "turn_id": "turn-1",
+                        "response_id": "response-2",
+                        "usage": {"input_tokens": 20, "output_tokens": 4},
+                    },
+                }
+            ],
+            state,
+        )
+
+        self.assertTrue(first[0].is_subagent)
+        self.assertTrue(second[0].is_subagent)
+        self.assertTrue(state.to_json()["is_subagent"])

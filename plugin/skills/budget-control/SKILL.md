@@ -24,6 +24,8 @@ destructive and also opens a private localhost confirmation page; never attempt 
 Use `get_budget_status` before starting an expensive new phase and whenever exact current ledger
 values are needed.
 
-Call `finish_task` after all model calls for the task have settled or when work stops. Report
-subscription figures as API-equivalent estimates. Never describe the budget as a guaranteed hard cap
-unless the tool response explicitly returns `hard_cap: true`.
+Call `finish_task` when no more work should be started. If it returns `summary_final: false` or a
+`finishing` task status, say that final lifecycle usage is still settling and do not label its cost as
+the final total. A later `get_budget_status` returns the settled total after the coding session ends.
+Report subscription figures as API-equivalent estimates. Never describe the budget as a guaranteed
+hard cap unless the tool response explicitly returns `hard_cap: true`.

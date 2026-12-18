@@ -269,6 +269,18 @@ class BudgetStoreTests(TestCase):
 
         self.assertEqual(self.store.get_task_state(created.id).status, TaskStatus.FINISHED)
 
+    def test_finish_request_waits_for_linked_session_to_end(self) -> None:
+        self.store.register_session("codex", "session-1", "/project")
+        created = self.store.create("Implement login", Decimal("10.00"))
+        self.store.link_session_to_budget("codex", "session-1", created.id)
+
+        state = self.store.request_finish(created.id, "completed")
+        self.assertEqual(state.status, TaskStatus.FINISHING)
+
+        self.store.end_session("codex", "session-1")
+
+        self.assertEqual(self.store.get_task_state(created.id).status, TaskStatus.FINISHED)
+
     def test_finishing_task_blocks_new_reservations(self) -> None:
         created = self.store.create("Implement login", Decimal("10.00"))
         reservation = self.store.create_reservation(created.id, Decimal("3.00"))

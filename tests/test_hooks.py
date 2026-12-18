@@ -208,3 +208,39 @@ def test_session_end_settles_before_closing_link(tmp_path: Path) -> None:
     )
 
     assert store.get_active_session_budget("codex", "thread-123") is None
+
+
+def test_session_end_scans_direct_codex_subagent_transcripts(tmp_path: Path) -> None:
+    parent = tmp_path / "parent.jsonl"
+    child = tmp_path / "child.jsonl"
+    unrelated = tmp_path / "unrelated.jsonl"
+    parent.write_text(
+        '{"type":"session_meta","payload":{"session_id":"parent-session"}}\n',
+        encoding="utf-8",
+    )
+    child.write_text(
+        '{"type":"session_meta","payload":{"session_id":"child-session",'
+        '"thread_source":"subagent","parent_thread_id":"parent-session"}}\n',
+        encoding="utf-8",
+    )
+    unrelated.write_text(
+        '{"type":"session_meta","payload":{"session_id":"other",'
+        '"thread_source":"subagent","parent_thread_id":"other-parent"}}\n',
+        encoding="utf-8",
+    )
+    scanner = Mock(spec=SessionScanner)
+
+    HookUsageSettlement(scanner)(
+        "codex",
+        HookEvent(
+            event_name="SessionEnd",
+            session_id="parent-session",
+            cwd="/project",
+            transcript_path=str(parent),
+        ),
+    )
+
+    scanner.scan_incremental_files.assert_called_once_with(
+        codex_files=[parent, child],
+        session_id_override="parent-session",
+    )

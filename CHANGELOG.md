@@ -9,6 +9,9 @@ All notable changes to BudgetRail will be documented here.
 - Validate the installed plugin through the real Codex plugin flow instead of repository imports.
 - Use Codex-compatible contained MCP executable paths and match the real `set_budget` tool name so
   installed sessions are linked and settled automatically.
+- Keep linked tasks in `finishing` until session-end settlement completes, and prevent finished tasks
+  from recommending new work.
+- Detect Codex child transcripts at session end and preserve their subagent classification.
 
 ## 0.2.0 - 2026-12-13
 

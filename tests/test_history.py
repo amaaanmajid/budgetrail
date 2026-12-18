@@ -84,3 +84,23 @@ class UsageHistoryStoreTests(TestCase):
         self.store.save_cursor(stale)
 
         self.assertEqual(self.store.get_cursor("codex", "hashed-path"), first)
+
+    def test_reimport_upgrades_call_to_subagent(self) -> None:
+        now = datetime.now().astimezone()
+        parent_copy = SessionCall("codex", "parent", "e1", "model", now, TokenUsage(1))
+        child_copy = SessionCall(
+            "codex",
+            "child",
+            "e1",
+            "model",
+            now,
+            TokenUsage(1),
+            is_subagent=True,
+        )
+
+        self.store.import_calls([parent_copy])
+        self.store.import_calls([child_copy])
+
+        stored = self.store.list_calls()[0]
+        self.assertTrue(stored.is_subagent)
+        self.assertEqual(stored.session_id, "child")

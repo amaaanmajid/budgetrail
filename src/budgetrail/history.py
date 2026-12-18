@@ -136,7 +136,10 @@ class UsageHistoryStore:
                         UPDATE session_calls
                         SET input_tokens = ?, output_tokens = ?, cached_input_tokens = ?,
                             cache_write_input_tokens = ?, cache_write_1h_input_tokens = ?,
-                            reasoning_output_tokens = ?, model = ?, session_id = ?
+                            reasoning_output_tokens = ?, model = ?, session_id = ?,
+                            is_subagent = CASE
+                                WHEN is_subagent = 1 OR ? = 1 THEN 1 ELSE 0
+                            END
                         WHERE harness = ? AND event_id = ?
                         """,
                         (
@@ -148,6 +151,7 @@ class UsageHistoryStore:
                             call.reasoning_output_tokens,
                             call.model,
                             call.session_id,
+                            int(call.is_subagent),
                             call.harness,
                             call.event_id,
                         ),

@@ -47,6 +47,7 @@ class CodexReaderState:
     session_id: str = "unknown"
     current_model: str | None = None
     models_by_turn: tuple[tuple[str, str], ...] = ()
+    is_subagent: bool = False
 
     @classmethod
     def from_json(cls, value: dict[str, Any] | None) -> "CodexReaderState":
@@ -62,6 +63,7 @@ class CodexReaderState:
             session_id=str(value.get("session_id") or "unknown"),
             current_model=None if current_model is None else str(current_model),
             models_by_turn=tuple(models),
+            is_subagent=bool(value.get("is_subagent")),
         )
 
     def to_json(self) -> dict[str, Any]:
@@ -70,6 +72,7 @@ class CodexReaderState:
             "session_id": self.session_id,
             "current_model": self.current_model,
             "models_by_turn": dict(self.models_by_turn),
+            "is_subagent": self.is_subagent,
         }
 
 
@@ -136,12 +139,19 @@ class CodexSessionReader:
         models_by_turn = dict(restored.models_by_turn)
         current_model = restored.current_model
         session_id = restored.session_id
+        is_subagent = restored.is_subagent
 
         for record in records:
             record_type = record.get("type")
             payload = _mapping(record.get("payload"))
             if record_type == "session_meta":
                 session_id = str(payload.get("session_id") or payload.get("id") or session_id)
+                source = _mapping(payload.get("source"))
+                is_subagent = bool(
+                    is_subagent
+                    or payload.get("thread_source") == "subagent"
+                    or source.get("subagent")
+                )
             elif record_type == "turn_context":
                 current_model = str(payload.get("model") or current_model or "unknown")
                 turn_id = payload.get("turn_id")
@@ -160,7 +170,7 @@ class CodexSessionReader:
                     timestamp=_timestamp(record.get("timestamp")),
                     tokens=_codex_usage(usage),
                     reasoning_output_tokens=_integer(usage.get("reasoning_output_tokens")),
-                    is_subagent=False,
+                    is_subagent=is_subagent,
                 )
             elif record_type == "event_msg" and payload.get("type") == "token_count":
                 snapshots.extend(self._quota_snapshots(record, payload, session_id, current_model))
@@ -171,6 +181,7 @@ class CodexSessionReader:
                 session_id=session_id,
                 current_model=current_model,
                 models_by_turn=tuple(models_by_turn.items()),
+                is_subagent=is_subagent,
             ),
         )
 

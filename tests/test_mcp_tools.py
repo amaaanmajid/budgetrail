@@ -210,3 +210,21 @@ class BudgetToolsTests(TestCase):
         result = self.tools.finish_task(budget_id, "completed")
 
         self.assertEqual(result["task_status"], "finishing")
+        self.assertFalse(result["summary_final"])
+        self.assertFalse(result["should_start_new_work"])
+
+    def test_finish_task_waits_for_linked_session_and_finished_task_blocks_new_work(self) -> None:
+        created = self.create_linked_budget("Implement login", "10.00")
+        budget_id = str(created["budget_id"])
+
+        finishing = self.tools.finish_task(budget_id, "completed")
+
+        self.assertEqual(finishing["task_status"], "finishing")
+        self.assertFalse(finishing["summary_final"])
+        self.assertFalse(finishing["should_start_new_work"])
+
+        self.store.end_session("codex", "thread-123")
+        finished = self.tools.get_budget_status(budget_id)
+
+        self.assertEqual(finished["task_status"], "finished")
+        self.assertFalse(finished["should_start_new_work"])

@@ -1,5 +1,6 @@
 """Lifecycle-hook handling for exact coding-session identification."""
 
+import json
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
@@ -71,12 +72,37 @@ class HookUsageSettlement:
                         session_id_override=event.session_id,
                     )
                 else:
+                    transcripts = [path]
+                    if event.event_name == "SessionEnd":
+                        transcripts.extend(_codex_child_transcripts(path, event.session_id))
                     self.scanner.scan_incremental_files(
-                        codex_files=[path],
+                        codex_files=transcripts,
                         session_id_override=event.session_id,
                     )
                 return
         self.scanner.scan()
+
+
+def _codex_child_transcripts(parent: Path, parent_session_id: str) -> list[Path]:
+    """Find direct child transcripts using only their first metadata record."""
+    children: list[Path] = []
+    for candidate in parent.parent.glob("*.jsonl"):
+        if candidate == parent:
+            continue
+        try:
+            with candidate.open(encoding="utf-8") as handle:
+                first_line = handle.readline()
+            record = json.loads(first_line)
+        except (OSError, json.JSONDecodeError):
+            continue
+        if not isinstance(record, dict) or record.get("type") != "session_meta":
+            continue
+        payload = record.get("payload")
+        if not isinstance(payload, dict):
+            continue
+        if payload.get("parent_thread_id") == parent_session_id:
+            children.append(candidate)
+    return sorted(children)
 
 
 class HookProcessor:

@@ -432,6 +432,13 @@ class BudgetStore:
         now = datetime.now().astimezone()
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
+            linked_budget_rows = connection.execute(
+                """
+                SELECT DISTINCT budget_id FROM session_budget_links
+                WHERE harness = ? AND session_id = ? AND unlinked_at IS NULL
+                """,
+                (cleaned_harness, cleaned_session_id),
+            ).fetchall()
             cursor = connection.execute(
                 """
                 UPDATE harness_sessions SET status = ?, last_seen_at = ?
@@ -453,6 +460,9 @@ class BudgetStore:
                 """,
                 (now.isoformat(), cleaned_harness, cleaned_session_id),
             )
+            for budget_row in linked_budget_rows:
+                stored_budget = self._from_row(self._select_budget(connection, str(budget_row[0])))
+                self._finalize_task_if_ready(connection, stored_budget)
             row = connection.execute(
                 """
                 SELECT harness, session_id, cwd, status, first_seen_at, last_seen_at
@@ -1142,9 +1152,17 @@ class BudgetStore:
             if current.status is TaskStatus.FINISHED:
                 return current
 
+            active_session = connection.execute(
+                """
+                SELECT 1 FROM session_budget_links
+                WHERE budget_id = ? AND unlinked_at IS NULL
+                LIMIT 1
+                """,
+                (budget_id,),
+            ).fetchone()
             next_status = (
                 TaskStatus.FINISHED
-                if stored_budget.budget.reserved_usd == 0
+                if stored_budget.budget.reserved_usd == 0 and active_session is None
                 else TaskStatus.FINISHING
             )
             connection.execute(
@@ -1391,6 +1409,16 @@ class BudgetStore:
         stored_budget: StoredBudget,
     ) -> None:
         if stored_budget.budget.reserved_usd != 0:
+            return
+        active_session = connection.execute(
+            """
+            SELECT 1 FROM session_budget_links
+            WHERE budget_id = ? AND unlinked_at IS NULL
+            LIMIT 1
+            """,
+            (stored_budget.id,),
+        ).fetchone()
+        if active_session is not None:
             return
         connection.execute(
             """
