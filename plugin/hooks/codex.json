@@ -15,7 +15,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": ".*set_budget$",
+        "matcher": ".*(set_budget|finish_task)$",
         "hooks": [
           {
             "type": "command",
@@ -81,7 +81,7 @@
           {
             "type": "command",
             "command": "/bin/sh \"${PLUGIN_ROOT}/runtime/launch.sh\" hook --harness codex",
-            "timeout": 10
+            "timeout": 3
           }
         ]
       }

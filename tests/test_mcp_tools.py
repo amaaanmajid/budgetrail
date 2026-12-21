@@ -228,3 +228,46 @@ class BudgetToolsTests(TestCase):
 
         self.assertEqual(finished["task_status"], "finished")
         self.assertFalse(finished["should_start_new_work"])
+
+    def test_finish_from_different_trusted_session_recovers_crashed_link(self) -> None:
+        created = self.create_linked_budget("Implement login", "10.00")
+        budget_id = str(created["budget_id"])
+        self.store.register_session("codex", "recovery-session", "/project")
+        grant = self.store.create_session_hook_grant("codex", "recovery-session")
+
+        normal = self.tools.finish_task(budget_id, "done", hook_grant=grant.token)
+        self.assertEqual(normal["task_status"], "finishing")
+        grant = self.store.create_session_hook_grant("codex", "recovery-session")
+        result = self.tools.finish_task(
+            budget_id,
+            "recovered after crash",
+            hook_grant=grant.token,
+            recover_crashed_session=True,
+        )
+
+        self.assertEqual(result["task_status"], "finished")
+        self.assertTrue(result["summary_final"])
+        self.assertEqual(
+            self.store.get_session("codex", "thread-123").status.value,
+            "ended",
+        )
+
+    def test_unpriced_usage_blocks_new_work_and_final_summary(self) -> None:
+        created = self.tools.set_budget("Implement login", "10.00")
+        budget_id = str(created["budget_id"])
+        self.store.record_accounting_issue(
+            budget_id,
+            "codex:future-call",
+            "unpriced_model_call",
+            "future-model",
+        )
+
+        status = self.tools.get_budget_status(budget_id)
+        finished = self.tools.finish_task(budget_id, "stopped safely")
+
+        self.assertFalse(status["cost_tracking_complete"])
+        checkpoint = self.tools.checkpoint_budget(budget_id, "50", "1", "2")
+        self.assertEqual(checkpoint["recommended_action"], "stop_safely")
+        self.assertEqual(status["unpriced_calls"], 1)
+        self.assertFalse(status["should_start_new_work"])
+        self.assertFalse(finished["summary_final"])

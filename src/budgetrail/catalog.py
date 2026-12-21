@@ -1,10 +1,13 @@
 """Live model-pricing catalogue compatible with Phoenix's upstream data."""
 
 import json
+import ssl
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from urllib.request import urlopen
+
+import certifi
 
 from budgetrail.pricing import ModelPricing, PricingRegistry
 
@@ -23,7 +26,12 @@ class LivePricingCatalog:
     def refresh(self) -> None:
         """Atomically replace the local cache with the latest catalogue."""
         self.cache_path.parent.mkdir(parents=True, exist_ok=True)
-        with urlopen(self.url, timeout=20) as response:  # noqa: S310 - fixed HTTPS default
+        tls_context = ssl.create_default_context(cafile=certifi.where())
+        with urlopen(  # noqa: S310 - fixed HTTPS default
+            self.url,
+            timeout=20,
+            context=tls_context,
+        ) as response:
             payload = response.read()
         parsed = json.loads(payload)
         if not isinstance(parsed, dict) or len(parsed) < 10:

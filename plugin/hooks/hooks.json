@@ -3,7 +3,7 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": ".*set_budget$",
+        "matcher": ".*(set_budget|finish_task)$",
         "hooks": [
           {
             "type": "command",

@@ -2,6 +2,22 @@
 
 All notable changes to BudgetRail will be documented here.
 
+## 0.2.2 - 2026-12-21
+
+- Ship the Codex beta with a local marketplace in each ZIP and check installation on clean
+  Linux and macOS runners. Apple Developer ID signing and notarization are pending.
+
+- Record observed Codex/Claude usage even when its API-equivalent estimate exceeds the task limit,
+  and stop recommending new work after the overrun.
+- Fail closed when a completed model call cannot be priced, while clearly marking the final cost as
+  incomplete.
+- Recover a budget left linked by a crashed coding session when a different trusted session
+  explicitly finishes the task.
+- Return useful validation errors through MCP instead of generic internal-tool failures.
+- Bundle a trusted CA source for first-run pricing downloads in standalone desktop builds.
+- Restrict local data directories and SQLite ledgers to the current OS user.
+- Use Codex's supported three-second `SessionEnd` timeout without a startup warning.
+
 ## 0.2.1 - 2026-12-16
 
 - Package the desktop runtime as a fast-starting directory bundle so lifecycle hooks do not

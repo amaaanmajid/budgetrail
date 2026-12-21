@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "budgetrail",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Track coding-agent usage against explicit task budgets.",
   "extensions": {
     "com.openai": {

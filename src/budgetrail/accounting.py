@@ -50,7 +50,7 @@ class SessionAccountingService:
     def account_call(self, call: SessionCall) -> CallAccountingResult:
         """Charge one call exactly once when it belongs to a linked budget."""
         event_id = f"{call.harness}:{call.event_id}"
-        if self.store.usage_event_exists(event_id):
+        if self.store.usage_event_exists(event_id) or self.store.accounting_issue_exists(event_id):
             return CallAccountingResult(event_id, CallAccountingStatus.ALREADY_SETTLED)
 
         link = self.store.get_session_budget_at(call.harness, call.session_id, call.timestamp)
@@ -59,14 +59,35 @@ class SessionAccountingService:
 
         provider = {"claude": "anthropic", "codex": "openai"}.get(call.harness)
         if provider is None or call.model == "<synthetic>":
+            self.store.record_accounting_issue(
+                link.budget_id,
+                event_id,
+                "unpriced_model_call",
+                call.model,
+            )
             return CallAccountingResult(event_id, CallAccountingStatus.UNPRICED)
         report = UsageReport(provider=provider, model=call.model, tokens=call.tokens)
         try:
             resolved = self.cost_resolver.resolve(report)
-            self.store.record_usage_event(link.budget_id, event_id, report, resolved)
+            over_budget = resolved.amount_usd > self.store.get(link.budget_id).budget.remaining_usd
+            self.store.record_usage_event(
+                link.budget_id,
+                event_id,
+                report,
+                resolved,
+                allow_observed_overrun=True,
+            )
         except UnknownModelError:
+            self.store.record_accounting_issue(
+                link.budget_id,
+                event_id,
+                "unpriced_model_call",
+                call.model,
+            )
             return CallAccountingResult(event_id, CallAccountingStatus.UNPRICED)
         except BudgetExceededError:
+            return CallAccountingResult(event_id, CallAccountingStatus.OVER_BUDGET)
+        if over_budget:
             return CallAccountingResult(event_id, CallAccountingStatus.OVER_BUDGET)
         return CallAccountingResult(event_id, CallAccountingStatus.SETTLED)
 

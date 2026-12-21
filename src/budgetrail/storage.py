@@ -1,5 +1,6 @@
 """SQLite persistence for task budgets."""
 
+import os
 import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -172,7 +173,11 @@ class BudgetStore:
 
     def initialize(self) -> None:
         """Create the database directory and tables when needed."""
-        self.database_path.parent.mkdir(parents=True, exist_ok=True)
+        self.database_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if os.name != "nt" and self.database_path.parent == Path.home() / ".budgetrail":
+            self.database_path.parent.chmod(0o700)
+        if not self.database_path.exists():
+            self.database_path.touch(mode=0o600)
         with self._connect() as connection:
             connection.execute(
                 """
@@ -353,6 +358,20 @@ class BudgetStore:
                     connection.execute(
                         f"ALTER TABLE usage_events ADD COLUMN {column} INTEGER NOT NULL DEFAULT 0"
                     )
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS accounting_issues (
+                    event_id TEXT PRIMARY KEY,
+                    budget_id TEXT NOT NULL,
+                    issue_kind TEXT NOT NULL,
+                    model TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    FOREIGN KEY (budget_id) REFERENCES budgets(id)
+                )
+                """
+            )
+        if os.name != "nt":
+            self.database_path.chmod(0o600)
 
     def create(self, task: str, limit_usd: Decimal) -> StoredBudget:
         """Create and persist a new task budget."""
@@ -472,6 +491,54 @@ class BudgetStore:
             ).fetchone()
         assert row is not None
         return self._session_from_row(row)
+
+    def end_other_budget_sessions(
+        self,
+        budget_id: str,
+        current_harness: str,
+        current_session_id: str,
+    ) -> int:
+        """Close orphaned links when a different trusted session finishes a task."""
+        cleaned_harness = self._clean_harness(current_harness)
+        cleaned_session_id = current_session_id.strip()
+        if not cleaned_session_id:
+            raise ValueError("Current session ID cannot be empty.")
+        now = datetime.now().astimezone().isoformat()
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            self._select_budget(connection, budget_id)
+            rows = connection.execute(
+                """
+                SELECT harness, session_id
+                FROM session_budget_links
+                WHERE budget_id = ? AND unlinked_at IS NULL
+                  AND NOT (harness = ? AND session_id = ?)
+                """,
+                (budget_id, cleaned_harness, cleaned_session_id),
+            ).fetchall()
+            for harness, session_id in rows:
+                connection.execute(
+                    """
+                    UPDATE harness_sessions
+                    SET status = ?, last_seen_at = ?
+                    WHERE harness = ? AND session_id = ?
+                    """,
+                    (
+                        HarnessSessionStatus.ENDED.value,
+                        now,
+                        str(harness),
+                        str(session_id),
+                    ),
+                )
+                connection.execute(
+                    """
+                    UPDATE session_budget_links SET unlinked_at = ?
+                    WHERE budget_id = ? AND harness = ? AND session_id = ?
+                      AND unlinked_at IS NULL
+                    """,
+                    (now, budget_id, str(harness), str(session_id)),
+                )
+        return len(rows)
 
     def get_session(self, harness: str, session_id: str) -> HarnessSession:
         """Return one hook-registered coding session."""
@@ -690,6 +757,57 @@ class BudgetStore:
             ).fetchone()
         return row is not None
 
+    def accounting_issue_exists(self, event_id: str) -> bool:
+        """Return whether a model call already produced a persistent accounting issue."""
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT 1 FROM accounting_issues WHERE event_id = ?",
+                (event_id.strip(),),
+            ).fetchone()
+        return row is not None
+
+    def record_accounting_issue(
+        self,
+        budget_id: str,
+        event_id: str,
+        issue_kind: str,
+        model: str,
+    ) -> None:
+        """Persist a fail-closed usage problem without storing prompt content."""
+        cleaned_event_id = event_id.strip()
+        cleaned_kind = issue_kind.strip()
+        cleaned_model = model.strip()
+        if not cleaned_event_id or not cleaned_kind or not cleaned_model:
+            raise ValueError("Accounting issue fields cannot be empty.")
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            self._select_budget(connection, budget_id)
+            connection.execute(
+                """
+                INSERT OR IGNORE INTO accounting_issues (
+                    event_id, budget_id, issue_kind, model, created_at
+                ) VALUES (?, ?, ?, ?, ?)
+                """,
+                (
+                    cleaned_event_id,
+                    budget_id,
+                    cleaned_kind,
+                    cleaned_model,
+                    datetime.now().astimezone().isoformat(),
+                ),
+            )
+
+    def count_accounting_issues(self, budget_id: str) -> int:
+        """Return unresolved usage events whose cost could not be determined."""
+        with self._connect() as connection:
+            self._select_budget(connection, budget_id)
+            row = connection.execute(
+                "SELECT COUNT(*) FROM accounting_issues WHERE budget_id = ?",
+                (budget_id,),
+            ).fetchone()
+        assert row is not None
+        return int(row[0])
+
     def get(self, budget_id: str) -> StoredBudget:
         """Load one budget by its ID."""
         with self._connect() as connection:
@@ -739,6 +857,8 @@ class BudgetStore:
         event_id: str,
         report: UsageReport,
         resolved_cost: ResolvedCost,
+        *,
+        allow_observed_overrun: bool = False,
     ) -> UsageEvent:
         """Persist one usage event and atomically charge its task budget."""
         cleaned_event_id = event_id.strip()
@@ -781,7 +901,10 @@ class BudgetStore:
 
             stored_budget = self._from_row(budget_row)
             if resolved_cost.amount_usd > 0:
-                stored_budget.budget.record_spend(resolved_cost.amount_usd)
+                if allow_observed_overrun:
+                    stored_budget.budget.spent_usd += resolved_cost.amount_usd
+                else:
+                    stored_budget.budget.record_spend(resolved_cost.amount_usd)
 
             created_at = datetime.now().astimezone()
             connection.execute(

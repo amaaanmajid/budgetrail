@@ -156,12 +156,15 @@ class HookProcessor:
         if event.event_name == "PostToolUse":
             return budget_guidance
 
-        if event.event_name != "PreToolUse" or not self._is_set_budget(event.tool_name):
+        is_budget_tool = self._is_set_budget(event.tool_name) or self._is_finish_task(
+            event.tool_name
+        )
+        if event.event_name != "PreToolUse" or not is_budget_tool:
             return None
         if not event.session_id or not event.cwd:
-            raise ValueError("set_budget hook event must include session ID and cwd.")
+            raise ValueError("Budget hook event must include session ID and cwd.")
         if event.tool_input is None:
-            raise ValueError("set_budget hook event is missing tool input.")
+            raise ValueError("Budget hook event is missing tool input.")
 
         self.store.register_session(harness, event.session_id, event.cwd)
         updated_input = dict(event.tool_input)
@@ -185,6 +188,16 @@ class HookProcessor:
             or tool_name.endswith("/set_budget")
         )
 
+    @staticmethod
+    def _is_finish_task(tool_name: str | None) -> bool:
+        if tool_name is None:
+            return False
+        return (
+            tool_name == "finish_task"
+            or tool_name.endswith("__finish_task")
+            or tool_name.endswith("/finish_task")
+        )
+
     def _budget_guidance(
         self,
         harness: str,
@@ -198,6 +211,19 @@ class HookProcessor:
             return None
         stored = self.store.get(link.budget_id)
         safety = assess_budget_safety(stored.budget)
+        accounting_issues = self.store.count_accounting_issues(link.budget_id)
+        if accounting_issues:
+            message = (
+                "BudgetRail cannot price one or more completed model calls. "
+                "Do not start more work until pricing is available; report that the cost total "
+                "is incomplete."
+            )
+            return {
+                "hookSpecificOutput": {
+                    "hookEventName": "PostToolUse",
+                    "additionalContext": message,
+                }
+            }
         if safety.health is BudgetHealth.HEALTHY:
             return None
         if safety.health is BudgetHealth.STOP:

@@ -15,6 +15,13 @@ from budgetrail.budget import (
 class BudgetTests(TestCase):
     """Verify budget calculations and safeguards."""
 
+    def test_observed_usage_during_an_existing_hold(self) -> None:
+        budget = Budget(Decimal("1"), Decimal("0.9"), Decimal("0.5"))
+        with self.assertRaises(BudgetExceededError):
+            budget.reserve(Decimal("0.01"))
+        budget.settle_reservation(Decimal("0.5"), Decimal("0.4"))
+        self.assertEqual(budget.remaining_usd, Decimal("-0.3"))
+
     def test_remaining_amount_is_calculated(self) -> None:
         budget = Budget(limit_usd=Decimal("10.00"), spent_usd=Decimal("3.25"))
 
@@ -92,3 +99,11 @@ class BudgetTests(TestCase):
         )
 
         self.assertEqual(assessment.health, BudgetHealth.STOP)
+
+    def test_observed_overspend_can_be_represented_but_not_extended(self) -> None:
+        budget = Budget(Decimal("1"), spent_usd=Decimal("1.25"))
+
+        self.assertEqual(budget.remaining_usd, Decimal("-0.25"))
+        self.assertEqual(assess_budget_safety(budget).health, BudgetHealth.STOP)
+        with self.assertRaises(BudgetExceededError):
+            budget.record_spend(Decimal("0.01"))

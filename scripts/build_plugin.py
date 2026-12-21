@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import platform
 import shutil
 import subprocess
@@ -74,6 +75,11 @@ def _add_windows_suffix(plugin_root: Path) -> None:
 def build(output_directory: Path) -> Path:
     """Build and return one plugin ZIP for the machine running this script."""
     tag = platform_tag()
+    identity = os.getenv("BUDGETRAIL_SIGN_IDENTITY")
+    profile = os.getenv("BUDGETRAIL_NOTARY_PROFILE")
+    if identity or profile:
+        if not (tag.startswith("macos-") and identity and profile):
+            raise ValueError("Signing requires macOS, Developer ID and a notarytool profile")
     executable_name = (
         "budgetrail-runtime.exe" if tag.startswith("windows-") else "budgetrail-runtime"
     )
@@ -96,6 +102,7 @@ def build(output_directory: Path) -> Path:
                 "--clean",
                 "--noconfirm",
                 "--onedir",
+                *(["--codesign-identity", identity] if identity else []),
                 "--paths",
                 str(PROJECT_ROOT / "src"),
                 "--name",
@@ -121,11 +128,37 @@ def build(output_directory: Path) -> Path:
         if tag.startswith("windows-"):
             _add_windows_suffix(staged_plugin)
 
+        # Ship a self-contained Codex marketplace, separate from the source checkout.
+        shutil.rmtree(staged_plugin / ".claude-plugin")
+        (staged_plugin / ".mcp.json").unlink()
+        (staged_plugin / "hooks/hooks.json").unlink()
+        marketplace = _load_json(PROJECT_ROOT / ".agents/plugins/marketplace.json")
+        marketplace["name"] = "budgetrail-beta"
+        marketplace["interface"]["displayName"] = "BudgetRail for Codex"
+        marketplace["plugins"][0]["source"]["path"] = "./budgetrail"
+        root = Path("budgetrail-marketplace")
         archive.unlink(missing_ok=True)
         with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as bundle:
+            bundle.writestr(
+                (root / ".agents/plugins/marketplace.json").as_posix(), json.dumps(marketplace)
+            )
             for path in sorted(staged_plugin.rglob("*")):
                 if path.is_file():
-                    bundle.write(path, Path("budgetrail") / path.relative_to(staged_plugin))
+                    bundle.write(path, root / "budgetrail" / path.relative_to(staged_plugin))
+        if profile:
+            subprocess.run(["codesign", "--verify", "--strict", str(executable)], check=True)
+            subprocess.run(
+                [
+                    "xcrun",
+                    "notarytool",
+                    "submit",
+                    str(archive),
+                    "--keychain-profile",
+                    profile,
+                    "--wait",
+                ],
+                check=True,
+            )
     return archive
 
 

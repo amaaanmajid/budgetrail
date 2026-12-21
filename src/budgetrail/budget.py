@@ -69,14 +69,17 @@ class Budget:
 
     def __post_init__(self) -> None:
         """Validate values immediately after creating a budget."""
+        if not all(v.is_finite() for v in (self.limit_usd, self.spent_usd, self.reserved_usd)):
+            raise InvalidBudgetError("Budget amounts must be finite.")
         if self.limit_usd <= 0:
             raise InvalidBudgetError("Budget limit must be greater than zero.")
         if self.spent_usd < 0:
             raise InvalidBudgetError("Spent amount cannot be negative.")
         if self.reserved_usd < 0:
             raise InvalidBudgetError("Reserved amount cannot be negative.")
-        if self.spent_usd + self.reserved_usd > self.limit_usd:
-            raise BudgetExceededError("Spent and reserved amounts cannot exceed the budget limit.")
+        # Previously admitted holds may coexist with later observed subscription overruns.
+        if self.reserved_usd > self.limit_usd:
+            raise BudgetExceededError("Reservations cannot exceed the budget limit.")
 
     @property
     def remaining_usd(self) -> Decimal:
@@ -121,7 +124,7 @@ class Budget:
 
         reserved_after_settlement = self.reserved_usd - reserved_usd
         available_after_release = self.limit_usd - self.spent_usd - reserved_after_settlement
-        if actual_usd > available_after_release:
+        if actual_usd > max(reserved_usd, available_after_release):
             raise BudgetExceededError(
                 f"Actual cost of ${actual_usd} exceeds the available ${available_after_release}."
             )

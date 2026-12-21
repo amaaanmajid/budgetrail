@@ -35,7 +35,7 @@ def test_plugin_manifests_and_mcp_files_are_valid_json() -> None:
     }
 
 
-def test_hooks_store_nothing_until_set_budget() -> None:
+def test_hooks_register_sessions_only_for_budget_lifecycle_tools() -> None:
     for relative, harness in (("hooks/codex.json", "codex"), ("hooks/hooks.json", "claude")):
         configuration = load(relative)
         hooks = configuration["hooks"]
@@ -50,7 +50,7 @@ def test_hooks_store_nothing_until_set_budget() -> None:
         if harness == "codex":
             expected.add("PostModelRequest")
         assert set(hooks) == expected
-        assert hooks["PreToolUse"][0]["matcher"] == ".*set_budget$"
+        assert hooks["PreToolUse"][0]["matcher"] == ".*(set_budget|finish_task)$"
         command = hooks["PreToolUse"][0]["hooks"][0]["command"]
         expected_root = "CLAUDE_PLUGIN_ROOT" if harness == "claude" else "PLUGIN_ROOT"
         assert command == (

@@ -1,6 +1,8 @@
 """Tests for SQLite budget persistence."""
 
+import os
 import sqlite3
+import stat
 from decimal import Decimal
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -50,6 +52,13 @@ class BudgetStoreTests(TestCase):
 
         self.assertEqual(loaded.budget.spent_usd, Decimal("2.75"))
         self.assertEqual(loaded.budget.remaining_usd, Decimal("7.25"))
+
+    def test_local_database_permissions_are_private(self) -> None:
+        if os.name == "nt":
+            self.skipTest("POSIX permission bits do not apply on Windows.")
+
+        self.assertEqual(stat.S_IMODE(self.database_path.parent.stat().st_mode), 0o700)
+        self.assertEqual(stat.S_IMODE(self.database_path.stat().st_mode), 0o600)
 
     def test_overspend_does_not_change_saved_amount(self) -> None:
         created = self.store.create("Implement login", Decimal("10.00"))

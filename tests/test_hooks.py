@@ -65,6 +65,25 @@ def test_set_budget_accepts_slash_separated_codex_tool_name(tmp_path: Path) -> N
     assert "hook_grant" in output["hookSpecificOutput"]["updatedInput"]
 
 
+def test_finish_task_receives_trusted_session_grant(tmp_path: Path) -> None:
+    store = BudgetStore(tmp_path / "hooks.db")
+
+    output = HookProcessor(store).handle(
+        "codex",
+        {
+            "hook_event_name": "PreToolUse",
+            "session_id": "recovery-session",
+            "cwd": "/project",
+            "tool_name": "mcp__budgetrail__finish_task",
+            "tool_input": {"budget_id": "budget-1", "outcome": "recovered"},
+        },
+    )
+
+    assert output is not None
+    assert "hook_grant" in output["hookSpecificOutput"]["updatedInput"]
+    assert store.session_exists("codex", "recovery-session")
+
+
 def test_unrelated_tool_does_not_store_session(tmp_path: Path) -> None:
     store = BudgetStore(tmp_path / "hooks.db")
 

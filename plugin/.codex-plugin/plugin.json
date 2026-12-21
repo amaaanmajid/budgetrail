@@ -1,6 +1,6 @@
 {
   "name": "budgetrail",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Track coding-agent usage against explicit task budgets.",
   "author": {
     "name": "Amaan Majid"
@@ -14,7 +14,7 @@
   "interface": {
     "displayName": "BudgetRail",
     "shortDescription": "Budget AI coding tasks",
-    "longDescription": "Set task budgets, estimate coding work, track Claude Code and Codex usage, and enforce supported provider API calls with fail-closed reservations.",
+    "longDescription": "Track estimated Codex task spending and receive budget warnings. Subscription limits are advisory.",
     "developerName": "Amaan Majid",
     "category": "Developer Tools",
     "capabilities": ["Read", "Write"],

@@ -1,6 +1,7 @@
 """Persistent, privacy-safe coding-harness usage history."""
 
 import json
+import os
 import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -32,7 +33,11 @@ class UsageHistoryStore:
         self.database_path = database_path
 
     def initialize(self) -> None:
-        self.database_path.parent.mkdir(parents=True, exist_ok=True)
+        self.database_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if os.name != "nt" and self.database_path.parent == Path.home() / ".budgetrail":
+            self.database_path.parent.chmod(0o700)
+        if not self.database_path.exists():
+            self.database_path.touch(mode=0o600)
         with self._connect() as connection:
             connection.execute(
                 """
@@ -98,6 +103,8 @@ class UsageHistoryStore:
                 "cache_write_1h_input_tokens",
                 "INTEGER NOT NULL DEFAULT 0",
             )
+        if os.name != "nt":
+            self.database_path.chmod(0o600)
 
     def import_calls(self, calls: list[SessionCall]) -> int:
         """Insert new calls and return the number not seen previously."""

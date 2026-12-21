@@ -24,6 +24,8 @@ destructive and also opens a private localhost confirmation page; never attempt 
 Use `get_budget_status` before starting an expensive new phase and whenever exact current ledger
 values are needed.
 
+Only set `recover_crashed_session=true` when the user confirms all other linked sessions crashed.
+Warn that missing usage may make recovered totals incomplete.
 Call `finish_task` when no more work should be started. If it returns `summary_final: false` or a
 `finishing` task status, say that final lifecycle usage is still settling and do not label its cost as
 the final total. A later `get_budget_status` returns the settled total after the coding session ends.

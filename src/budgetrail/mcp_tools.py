@@ -30,10 +30,7 @@ class BudgetTools:
         hook_grant: str | None = None,
     ) -> dict[str, Any]:
         """Create a hard USD budget for a coding task."""
-        try:
-            limit = Decimal(limit_usd)
-        except InvalidOperation as error:
-            raise ValueError(f"{limit_usd!r} is not a valid USD amount.") from error
+        limit = self._decimal(limit_usd, "budget limit")
 
         grant = None
         if hook_grant is not None:
@@ -75,7 +72,7 @@ class BudgetTools:
             cleaned_model,
         )
         assessment = assess_task_cost(
-            stored.budget.remaining_usd,
+            max(Decimal("0"), stored.budget.remaining_usd),
             estimate.minimum_cost_usd,
             estimate.maximum_cost_usd,
         )
@@ -126,7 +123,7 @@ class BudgetTools:
         response.update(self._assessment_response(assessment))
         response["progress_percent"] = str(progress)
         health = BudgetHealth(str(response["budget_health"]))
-        if health is BudgetHealth.STOP:
+        if not response["should_start_new_work"]:
             recommended_action = "stop_safely"
         elif assessment.feasibility.value == "does_not_fit":
             recommended_action = "stop_or_request_more_budget"
@@ -202,16 +199,33 @@ class BudgetTools:
         )
         return response
 
-    def finish_task(self, budget_id: str, outcome: str) -> dict[str, Any]:
+    def finish_task(
+        self,
+        budget_id: str,
+        outcome: str,
+        hook_grant: str | None = None,
+        recover_crashed_session: bool = False,
+    ) -> dict[str, Any]:
         """Return a final budget and usage summary for a completed or stopped task."""
+        if not outcome.strip():
+            raise ValueError("Outcome cannot be empty.")
+        if recover_crashed_session and not hook_grant:
+            raise ValueError("Recovery requires a trusted session.")
+        if hook_grant is not None:
+            grant = self.store.consume_session_hook_grant(hook_grant)
+            if recover_crashed_session:
+                self.store.end_other_budget_sessions(budget_id, grant.harness, grant.session_id)
         task_state = self.store.request_finish(budget_id, outcome)
         response = self._budget_response(budget_id)
         events = self.store.list_usage_events(budget_id)
+        cost_tracking_complete = self.store.count_accounting_issues(budget_id) == 0
         response.update(
             {
                 "outcome": task_state.outcome,
                 "task_status": task_state.status.value,
-                "summary_final": task_state.status is TaskStatus.FINISHED,
+                "summary_final": (
+                    task_state.status is TaskStatus.FINISHED and cost_tracking_complete
+                ),
                 "model_calls": len(events),
                 "input_tokens": sum(event.tokens.input_tokens for event in events),
                 "output_tokens": sum(event.tokens.output_tokens for event in events),
@@ -235,6 +249,7 @@ class BudgetTools:
         task_state = self.store.get_task_state(budget_id)
         safety = assess_budget_safety(stored.budget)
         uncertain = self.store.list_uncertain_reservations(budget_id)
+        accounting_issues = self.store.count_accounting_issues(budget_id)
         return {
             "budget_id": stored.id,
             "task": stored.task,
@@ -242,6 +257,7 @@ class BudgetTools:
             "spent_usd": str(stored.budget.spent_usd),
             "reserved_usd": str(stored.budget.reserved_usd),
             "remaining_usd": str(stored.budget.remaining_usd),
+            "over_budget_usd": str(max(Decimal("0"), -stored.budget.remaining_usd)),
             "hard_cap": False,
             "tracking_mode": "ledger_only",
             "task_status": task_state.status.value,
@@ -250,8 +266,12 @@ class BudgetTools:
             "warning_threshold_percent": str(safety.warning_threshold_percent),
             "stop_threshold_percent": str(safety.stop_threshold_percent),
             "should_start_new_work": (
-                safety.should_start_new_work and task_state.status is TaskStatus.ACTIVE
+                safety.should_start_new_work
+                and task_state.status is TaskStatus.ACTIVE
+                and accounting_issues == 0
             ),
+            "cost_tracking_complete": accounting_issues == 0,
+            "unpriced_calls": accounting_issues,
             "uncertain_reservations": len(uncertain),
             "uncertain_reserved_usd": str(
                 sum((item.amount_usd for item in uncertain), Decimal("0"))
@@ -266,7 +286,7 @@ class BudgetTools:
     ) -> TaskCostAssessment:
         stored = self.store.get(budget_id)
         return assess_task_cost(
-            stored.budget.remaining_usd,
+            max(Decimal("0"), stored.budget.remaining_usd),
             self._decimal(minimum, "minimum estimate"),
             self._decimal(maximum, "maximum estimate"),
         )
